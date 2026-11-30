@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}Assistant{% endblock %}
+{% block content %}
+<h1>Ask the assistant</h1>
+<p class="muted">Ask questions about stock, requests, deliveries and losses in plain language. The assistant can only
+  <b>read</b> the database through approved, validated queries; it never changes records.</p>
+<div class="card chat">
+  {% for m in chat %}<div class="msg {{ m.role }}">{{ m.text|md }}</div>{% else %}
+    <p class="muted">Try: “How many kilograms of tomatoes are available in Ras Al Khaimah?”, “What is the status of request 3?”,
+      “Which deliveries had discrepancies?”, “How much is expected from Liwa Sands Farm?”</p>{% endfor %}
+</div>
+
+{% if reply %}
+  {% if reply.draft %}
+    {% set d = reply.draft %}
+    <div class="note">The assistant prepared a draft request — nothing is saved yet.
+      <a class="btn small" href="{{ url_for('market_requests', crop_id=d.crop_id, requested_quantity=d.requested_quantity, unit_code=d.unit_code, needed_by_date=d.needed_by_date, from_assistant=1) }}">Review &amp; confirm in the form</a></div>
+  {% endif %}
+  {% if reply.tool_calls %}
+  <details class="card" open><summary>Supporting records – what was queried ({{ reply.tool_calls|length }} read-only quer{{ 'ies' if reply.tool_calls|length > 1 else 'y' }})</summary>
+    {% for c in reply.tool_calls %}
+      <h3>{{ c.name }} <span class="muted">{{ c.args }}</span></h3>
+      {% set res = c.result %}
+      {% if res.summary %}<p>{{ res.summary }}</p>{% endif %}
+      {% if res.error %}<p class="expired">{{ res.error }}</p>{% endif %}
+      {% if res.ambiguous %}<p>{{ res.ambiguous }} Candidates: {{ res.candidates|join(', ') }}</p>{% endif %}
+      {% if res.sql %}<p><b>Generated SQL (validated, read-only):</b> <code>{{ res.sql }}</code></p>{% endif %}
+      {% if res.rows %}
+        <div class="table-wrap"><table>
+          <tr>{% for k in res.rows[0].keys() %}<th>{{ k }}</th>{% endfor %}</tr>
+          {% for row in res.rows[:25] %}<tr>{% for v in row.values() %}<td>{{ v if v is not none else '' }}</td>{% endfor %}</tr>{% endfor %}
+        </table></div>
+      {% endif %}
+    {% endfor %}
+  </details>
+  {% endif %}
+{% endif %}
+
+<form method="post" class="card">{{ csrf() }}
+  <label>Your question<textarea name="question" rows="2" maxlength="1000" required placeholder="Ask about produce, requests, deliveries…"></textarea></label>
+  <p class="split"><button>Ask</button></p>
+</form>
+<form method="post">{{ csrf() }}<input type="hidden" name="action" value="clear"><button class="secondary small">Clear conversation</button></form>
+{% endblock %}

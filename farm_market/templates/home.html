@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, empty %}
+{% block content %}
+{% if not me %}
+  <div class="card">
+    <h1>Local Farm and Market Food Availability System</h1>
+    <p>Farmers record harvests and stock, markets search local supply and place requests, and administrators
+       manage users and reference data. Choose a <b>demonstration user</b> in the top-right corner to begin.</p>
+    <div class="grid">
+      {% for role, text in [('FARMER', 'Farms, crop cycles, harvest lots, images, allocations'),
+                            ('MARKET_BUYER', 'Search produce, ★ smart match for the best suppliers, requests, deliveries'),
+                            ('ADMIN', 'Users, roles, crops, units, markets, operational records')] %}
+        <div class="card">
+          <h3>{{ role|replace('_', ' ')|title }}</h3><p class="muted">{{ text }}</p>
+          {% for u in demo_users if u.role == role %}
+            <form method="post" action="{{ url_for('switch_user') }}" class="inline">
+              <input type="hidden" name="user_id" value="{{ u.user_id }}"><button class="secondary small">{{ u.full_name }}</button>
+            </form>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% elif me.role == 'FARMER' %}
+  <h1>Welcome, {{ me.full_name }}</h1>
+  <h2>My stock (available, reserved and expected are kept separate)</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Farm</th><th>Crop</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Available</th><th class="num">Expected (forecast)</th><th>Unit</th></tr>
+    {% for r in summary %}
+      <tr><td>{{ r.farm_name }}</td><td>{{ r.crop_name }}</td><td class="num">{{ r.on_hand|q }}</td><td class="num">{{ r.reserved|q }}</td>
+          <td class="num strong">{{ r.available|q }}</td><td class="num muted">{{ r.expected|q }}</td><td>{{ r.unit_code }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {{ empty(summary, 'No farms are assigned to you yet.') }}
+  <h2>Open market requests</h2>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>Market</th><th>Crop</th><th class="num">Outstanding</th><th>Needed by</th><th>Status</th><th></th></tr>
+    {% for r in open_requests %}
+      <tr><td>{{ r.request_id }}</td><td>{{ r.market_name }}</td><td>{{ r.crop_name }}</td>
+          <td class="num">{{ r.outstanding_quantity|q }} {{ r.unit_code }}</td><td>{{ r.needed_by_date }}</td><td>{{ badge(r.status) }}</td>
+          <td><a href="{{ url_for('request_detail', request_id=r.request_id) }}">Allocate</a> ·
+              <a class="smart-link" href="{{ url_for('smart_matching', request_id=r.request_id) }}">★ Smart match</a></td></tr>
+    {% endfor %}
+  </table></div>
+{% elif me.role == 'MARKET_BUYER' %}
+  <h1>Welcome, {{ me.full_name }} <span class="muted">· {{ me.market_name }}</span></h1>
+  <a class="hero hero-link" href="{{ url_for('smart_match_home') }}">
+    <div class="hero-icon">★</div>
+    <div><h2 style="margin:0">Smart match – find the best supplier</h2>
+      <p style="margin:4px 0 0">For each open request, see the closest, freshest and best-quality lots from all farms, ranked for you.</p></div>
+    <span class="btn smart">Open smart match →</span>
+  </a>
+  <div class="split"><a class="btn" href="{{ url_for('market_search') }}">Search local produce</a>
+    <a class="btn secondary" href="{{ url_for('market_requests') }}">New request</a></div>
+  <h2>Deliveries waiting for confirmation</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Allocation</th><th>Request</th><th>Crop</th><th>Lot / farm</th><th class="num">Allocated</th><th></th></tr>
+    {% for a in to_confirm %}
+      <tr><td>#{{ a.allocation_id }}</td><td>#{{ a.request_id }}</td><td>{{ a.crop_name }}</td><td>{{ a.lot_code }} · {{ a.farm_name }}</td>
+          <td class="num">{{ a.quantity|q }} {{ a.unit_code }}</td><td><a href="{{ url_for('market_deliveries') }}">Confirm</a></td></tr>
+    {% endfor %}
+  </table></div>
+  {{ empty(to_confirm, 'Nothing to confirm.') }}
+  <h2>My requests</h2>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>Crop</th><th class="num">Requested</th><th class="num">Reserved</th><th class="num">Received</th><th>Needed by</th><th>Status</th><th></th></tr>
+    {% for r in my_requests %}
+      <tr><td><a href="{{ url_for('request_detail', request_id=r.request_id) }}">#{{ r.request_id }}</a></td><td>{{ r.crop_name }}</td>
+        <td class="num">{{ r.requested_quantity|q }} {{ r.unit_code }}</td><td class="num">{{ r.reserved_quantity|q }}</td>
+        <td class="num">{{ r.received_quantity|q }}</td><td>{{ r.needed_by_date }}</td><td>{{ badge(r.status) }}</td>
+        <td>{% if r.status in ['OPEN', 'PARTIALLY_ALLOCATED', 'PARTIALLY_FULFILLED'] %}<a class="smart-link" href="{{ url_for('smart_matching', request_id=r.request_id) }}">★ Best suppliers</a>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+{% else %}
+  <h1>Administration</h1>
+  <div class="split"><a class="btn" href="{{ url_for('admin_users') }}">Users &amp; roles</a>
+    <a class="btn secondary" href="{{ url_for('admin_reference') }}">Reference data</a>
+    <a class="btn secondary" href="{{ url_for('admin_records') }}">Operational records</a>
+    <a class="btn secondary" href="{{ url_for('admin_analytics') }}">Analytics and reports</a></div>
+  <h2>Delivery discrepancies</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Receipt</th><th>Market</th><th>Lot</th><th class="num">Allocated</th><th class="num">Received</th><th class="num">Difference</th><th>Outcome</th><th>Reason</th></tr>
+    {% for d in discrepancies %}
+      <tr><td>#{{ d.receipt_id }}</td><td>{{ d.market_name }}</td><td>{{ d.lot_code }}</td><td class="num">{{ d.allocated_quantity|q }}</td>
+        <td class="num">{{ d.received_quantity|q }}</td><td class="num expired">{{ d.discrepancy_quantity|q }} {{ d.unit_code }}</td>
+        <td>{{ d.shortfall_outcome|replace('_', ' ')|lower }}</td><td>{{ d.discrepancy_reason }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <h2>Latest stock movements</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Date</th><th>Lot</th><th>Type</th><th class="num">On hand Δ</th><th class="num">Reserved Δ</th><th>By</th><th>Reason</th></tr>
+    {% for m in recent %}
+      <tr><td>{{ m.movement_date }}</td><td>{{ m.lot_code }}</td><td>{{ badge(m.movement_type) }}</td><td class="num">{{ m.on_hand_delta|q }}</td>
+        <td class="num">{{ m.reserved_delta|q }}</td><td>{{ m.recorded_by_name }}</td><td>{{ m.reason }}</td></tr>
+    {% endfor %}
+  </table></div>
+{% endif %}
+{% endblock %}

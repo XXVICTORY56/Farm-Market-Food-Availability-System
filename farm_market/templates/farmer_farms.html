@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, select, empty %}
+{% block title %}My farms{% endblock %}
+{% block content %}
+<h1>My farms</h1>
+<div class="table-wrap"><table>
+  <tr><th>Farm</th><th>Emirate</th><th>Area</th><th class="num">Size (ha)</th><th>Coordinates</th></tr>
+  {% for f in farms %}
+    <tr><td><b>{{ f.farm_name }}</b></td><td>{{ f.emirate_name }}</td><td>{{ f.area }}</td><td class="num">{{ f.size_hectares or '' }}</td>
+        <td class="muted">{{ f.latitude }}, {{ f.longitude }}</td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(farms, 'No farms are assigned to you.') }}
+
+<h2>Stock by farm and crop</h2>
+<p class="muted">Available = on hand − reserved. Expected harvest is a forecast from crop cycles and is never counted as stock.</p>
+<div class="table-wrap"><table>
+  <tr><th>Farm</th><th>Crop</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Available</th><th class="num">Expected (forecast)</th><th>Unit</th></tr>
+  {% for r in summary %}
+    <tr><td>{{ r.farm_name }}</td><td>{{ r.crop_name }}</td><td class="num">{{ r.on_hand|q }}</td><td class="num">{{ r.reserved|q }}</td>
+      <td class="num strong">{{ r.available|q }}</td><td class="num muted">{{ r.expected|q }}</td><td>{{ r.unit_code }}</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Add a farm</h2>
+<form method="post" class="card">{{ csrf() }}
+  <div class="form-grid">
+    <div><label>Farm name<input name="farm_name" required maxlength="80" value="{{ form.farm_name or '' }}"></label></div>
+    <div><label>Emirate{{ select('emirate_code', ref.emirates, 'emirate_code', 'emirate_name', form.emirate_code, blank='— choose —', required=True) }}</label></div>
+    <div><label>Area / town<input name="area" required maxlength="60" value="{{ form.area or '' }}"></label></div>
+    <div><label>Latitude<input name="latitude" type="number" step="0.000001" required value="{{ form.latitude or '' }}" placeholder="24.19"></label></div>
+    <div><label>Longitude<input name="longitude" type="number" step="0.000001" required value="{{ form.longitude or '' }}" placeholder="55.70"></label></div>
+    <div><label>Size (hectares, optional)<input name="size_hectares" type="number" step="0.01" min="0.01" value="{{ form.size_hectares or '' }}"></label></div>
+    <div><button>Add farm</button></div>
+  </div>
+</form>
+{% endblock %}

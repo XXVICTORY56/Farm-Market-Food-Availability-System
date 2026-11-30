@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, select, stock_cells, badge, empty %}
+{% block title %}Harvest &amp; stock{% endblock %}
+{% block content %}
+<h1>Harvest lots and stock</h1>
+
+<h2>Record a harvest</h2>
+<form method="post" enctype="multipart/form-data" class="card">{{ csrf() }}
+  <div class="form-grid">
+    <div><label>Crop cycle<select name="cycle_id" required><option value="">— choose —</option>
+      {% for c in cycles %}<option value="{{ c.cycle_id }}" {% if (form.cycle_id|string) == (c.cycle_id|string) %}selected{% endif %}>#{{ c.cycle_id }} {{ c.farm_name }} · {{ c.crop_name }}</option>{% endfor %}
+    </select></label></div>
+    <div><label>Harvest date<input type="date" name="harvest_date" required max="{{ today }}" value="{{ form.harvest_date or today }}"></label></div>
+    <div><label>Sell-by date (optional)<input type="date" name="sell_by_date" value="{{ form.sell_by_date or '' }}"></label></div>
+    <div><label>Harvested quantity<input type="number" name="harvested_quantity" step="0.001" min="0.001" required value="{{ form.harvested_quantity or '' }}"></label></div>
+    <div><label>Unit{{ select('unit_code', ref.units, 'unit_code', 'unit_code', form.unit_code or 'kg', blank=None) }}</label></div>
+    <div><label>Quality grade<select name="quality_grade">{% for gr in ['A', 'B', 'C'] %}<option {% if form.quality_grade == gr %}selected{% endif %}>{{ gr }}</option>{% endfor %}</select></label></div>
+    <div><label>Lot code (optional)<input name="lot_code" maxlength="20" placeholder="auto" value="{{ form.lot_code or '' }}"></label></div>
+    <div><label>Photo (JPG/PNG, optional)<input type="file" name="image" accept=".jpg,.jpeg,.png,image/jpeg,image/png"></label></div>
+    <div><button>Record harvest</button></div>
+  </div>
+</form>
+
+<h2>My harvest lots</h2>
+<div class="table-wrap"><table>
+  <tr><th>Lot</th><th>Farm</th><th>Crop</th><th>Harvested</th><th>Sell-by</th><th>Grade</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Available</th><th>Unit</th><th class="num">Lost</th></tr>
+  {% for r in lots %}
+    <tr><td><a href="{{ url_for('lot_detail', lot_id=r.lot_id) }}"><b>{{ r.lot_code }}</b></a></td><td>{{ r.farm_name }}</td><td>{{ r.crop_name }}</td>
+      <td>{{ r.harvest_date }}</td><td class="{% if r.sell_by_date and r.sell_by_date < today_date %}expired{% endif %}">{{ r.sell_by_date or '—' }}</td>
+      <td>{{ r.quality_grade }}</td>{{ stock_cells(r) }}<td class="num">{{ r.lost|q }}</td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(lots, 'No harvest lots yet.') }}
+
+<h2>Expected harvest (forecast — not available for sale)</h2>
+<div class="table-wrap"><table>
+  <tr><th>Cycle</th><th>Farm</th><th>Crop</th><th>Expected date</th><th class="num">Expected quantity</th><th>Status</th></tr>
+  {% for e in expected %}
+    <tr><td>#{{ e.cycle_id }}</td><td>{{ e.farm_name }}</td><td>{{ e.crop_name }}</td><td>{{ e.expected_harvest_date }}</td>
+      <td class="num muted">{{ e.expected_quantity|q }} {{ e.expected_unit }}</td><td>{{ badge(e.status) }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

@@ -1,0 +1,7 @@
+Flask>=3.0
+mysql-connector-python>=8.4
+Pillow>=10.1
+python-dotenv>=1.0
+langchain-core>=0.3
+langchain-google-genai>=2.0
+pytest>=8.0

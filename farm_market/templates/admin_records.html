@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import select, badge, options, empty %}
+{% block title %}Operational records{% endblock %}
+{% block content %}
+<h1>Operational records</h1>
+<p class="muted">Read-only view for maintenance. Stock is corrected only through the approved correction form on a lot page.</p>
+<h2>Stock movements</h2>
+<form method="get" class="card"><div class="form-grid">
+  <div><label>Farm{{ select('farm_id', ref.farms, 'farm_id', 'farm_name', args.farm_id) }}</label></div>
+  <div><label>Type<select name="type">{{ options(types, args.type, blank='— any —') }}</select></label></div>
+  <div><label>From<input type="date" name="from" value="{{ args.from or '' }}"></label></div>
+  <div><label>To<input type="date" name="to" value="{{ args.to or '' }}"></label></div>
+  <div><button>Filter</button></div>
+</div></form>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Date</th><th>Lot</th><th>Farm</th><th>Type</th><th class="num">On hand Δ</th><th class="num">Reserved Δ</th><th>Unit</th><th>By</th><th>Reason</th></tr>
+  {% for m in moves %}
+    <tr><td>{{ m.movement_id }}</td><td>{{ m.movement_date }}</td><td><a href="{{ url_for('lot_detail', lot_id=m.lot_id) }}">{{ m.lot_code }}</a></td><td>{{ m.farm_name }}</td>
+      <td>{{ badge(m.movement_type) }}</td><td class="num">{{ m.on_hand_delta|q }}</td><td class="num">{{ m.reserved_delta|q }}</td><td>{{ m.unit_code }}</td>
+      <td>{{ m.recorded_by_name }}</td><td class="muted">{{ m.reason or '' }}</td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(moves, 'No movements match.') }}
+
+<h2>Delivery receipts</h2>
+<div class="table-wrap"><table>
+  <tr><th>Receipt</th><th>Market</th><th>Lot</th><th class="num">Allocated</th><th class="num">Received</th><th class="num">Difference</th><th>Outcome / reason</th><th>By</th></tr>
+  {% for d in receipts %}
+    <tr><td>#{{ d.receipt_id }}</td><td>{{ d.market_name }}</td><td>{{ d.lot_code }}</td><td class="num">{{ d.allocated_quantity|q }}</td>
+      <td class="num">{{ d.received_quantity|q }} {{ d.unit_code }}</td><td class="num {% if d.discrepancy_quantity != 0 %}expired{% endif %}">{{ d.discrepancy_quantity|q }}</td>
+      <td class="muted">{% if d.shortfall_outcome %}{{ d.shortfall_outcome|replace('_', ' ')|lower }}: {{ d.discrepancy_reason }}{% endif %}</td><td>{{ d.received_by_name }}</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Request status changes</h2>
+<div class="table-wrap"><table>
+  <tr><th>When</th><th>Request</th><th>Market</th><th>From</th><th>To</th><th>By</th><th>Reason</th></tr>
+  {% for h in history %}
+    <tr><td>{{ h.changed_at }}</td><td><a href="{{ url_for('request_detail', request_id=h.request_id) }}">#{{ h.request_id }}</a></td><td>{{ h.market_name }}</td>
+      <td>{% if h.old_status %}{{ badge(h.old_status) }}{% endif %}</td><td>{{ badge(h.new_status) }}</td><td>{{ h.full_name }}</td><td class="muted">{{ h.reason or '' }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

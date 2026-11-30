@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, empty %}
+{% block title %}Smart match{% endblock %}
+{% block content %}
+<div class="hero">
+  <div class="hero-icon">★</div>
+  <div>
+    <h1>Smart match</h1>
+    {% if farmer %}
+      <p><b>For your information.</b> Smart match is mainly a <b>market buyer</b> tool: it finds the best local supply for each request.
+         Here you can see how <b>your</b> lots rank for the open requests. If you agree, you can reserve the recommended plan in one click.</p>
+    {% else %}
+      <p>Find the <b>best local supplier</b> for each of your open requests. Every available lot from <b>all farms</b> is ranked by
+         {% for k, w in weights.items() %}<b>{{ (w * 100)|int }}% {{ k }}</b>{% if not loop.last %}, {% endif %}{% endfor %}
+         – so you see the closest, freshest and best-quality produce first.</p>
+    {% endif %}
+  </div>
+</div>
+
+<h2>{% if farmer %}Open market requests{% else %}My open requests{% endif %}</h2>
+<div class="match-list">
+  {% for r in rows %}
+    <div class="match-card">
+      <div class="match-head">
+        <div><b>Request #{{ r.request_id }}</b> · {{ r.crop_name }}{% if farmer %} · {{ r.market_name }}{% endif %} {{ badge(r.status) }}</div>
+        <div class="muted">needs <b>{{ r.outstanding_quantity|q }} {{ r.unit_code }}</b> by {{ r.needed_by_date }}</div>
+      </div>
+      {% if r.best %}
+        <div class="best-line">
+          <span class="pill-best">Best {% if farmer %}of your lots{% else %}supplier{% endif %}</span>
+          <b>{{ r.best.lot_code }}</b> · {{ r.best.farm_name }} ({{ r.best.farm_emirate }}) · {{ r.best.distance_km }} km ·
+          grade {{ r.best.quality_grade }} · {{ r.best.days_since_harvest }} day(s) old
+          <span class="score-chip">{{ '%.2f'|format(r.best.total_score) }}</span>
+        </div>
+      {% else %}
+        <div class="muted">No eligible lots{% if farmer %} on your farms{% endif %} right now.</div>
+      {% endif %}
+      <a class="btn smart" href="{{ url_for('smart_matching', request_id=r.request_id) }}">★ {% if farmer %}See plan for my lots{% else %}See best suppliers{% endif %}</a>
+    </div>
+  {% endfor %}
+</div>
+{{ empty(rows, 'No open requests.' if farmer else 'You have no open requests. Create one under My requests.') }}
+{% endblock %}

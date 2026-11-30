@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "macros.html" import select %}
+{% macro export(section, label) -%}
+  <a class="btn secondary small" href="{{ url_for('analytics_export', section=section, **args) }}">Export {{ label }} (CSV)</a>
+{%- endmacro %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<h1>Analytics and reports</h1>
+<p class="muted">Second advanced feature. Three SQL analyses of the live database; every number below changes with the filters.
+  Quantities are only added up within one unit (converted with the documented unit conversions).</p>
+
+<form method="get" class="card"><div class="form-grid">
+  <div><label>Crop{{ select('crop_id', ref.crops, 'crop_id', 'crop_name', args.crop_id) }}</label></div>
+  <div><label>Emirate{{ select('emirate', ref.emirates, 'emirate_code', 'emirate_name', args.emirate) }}</label></div>
+  <div><label>From date<input type="date" name="date_from" value="{{ args.date_from or '' }}"></label></div>
+  <div><label>To date<input type="date" name="date_to" value="{{ args.date_to or '' }}"></label></div>
+  <div><button>Apply filters</button> <a href="{{ url_for('admin_analytics') }}">Reset</a></div>
+</div>
+<p class="muted" style="margin:8px 0 0">Dates filter harvest dates (supply, loss, ageing), needed-by dates (requests) and receipt dates (deliveries).
+  Emirate means the farm's emirate for supply and the market's emirate for demand.</p></form>
+
+{% set s = d.summary %}
+<div class="kpis">
+  <div class="kpi"><b>{{ s.fulfilment_pct }}%</b><span>average request fulfilment ({{ s.requests }} requests)</span></div>
+  <div class="kpi"><b>{{ s.discrepancy_pct }}%</b><span>deliveries with a discrepancy ({{ s.discrepancies }} of {{ s.deliveries }})</span></div>
+  <div class="kpi"><b>{{ s.near_expiry_lots }}</b><span>available lots expiring within 3 days</span></div>
+  <div class="kpi"><b>{{ s.shortage_crops|length }}</b><span>crops in shortage{% if s.shortage_crops %}: {{ s.shortage_crops|join(', ') }}{% endif %}</span></div>
+</div>
+
+<div class="card">
+  <div class="split" style="justify-content:space-between"><h2 style="margin:0">1 · Supply versus demand</h2>{{ export('supply', 'supply vs demand') }}</div>
+  <p class="muted">Available = unreserved, unexpired stock. Open demand = quantity still needed by open requests.
+    Expected harvest is a forecast and is shown separately, never added to stock.</p>
+  <h3>Chart 1 – available supply vs open demand (crops measured in kg)</h3>
+  {{ chart_supply }}
+  <div class="table-wrap" style="margin-top:10px"><table>
+    <tr><th>Crop</th><th class="num">Available</th><th class="num">Open demand</th><th class="num">Balance</th><th>Position</th><th class="num">Open requests</th><th class="num">Expected (forecast)</th><th>Unit</th></tr>
+    {% for r in d.supply.rows %}
+      <tr><td>{{ r.crop_name }}</td><td class="num">{{ r.available|q }}</td><td class="num">{{ r.demand|q }}</td>
+        <td class="num strong">{{ r.balance|q }}</td><td><span class="badge b-{{ 'loss' if r.position == 'Shortage' else 'allocated' if r.position == 'Surplus' else 'closed' }}">{{ r.position }}</span></td>
+        <td class="num">{{ r.open_requests }}</td><td class="num muted">{{ r.expected|q }}</td><td>{{ r.unit }}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No data for these filters.</td></tr>{% endfor %}
+  </table></div>
+  {% if d.supply.not_comparable %}<p class="muted">{{ d.supply.not_comparable }} lot(s) left out: their unit has no documented conversion to the crop's unit.</p>{% endif %}
+</div>
+
+<div class="card">
+  <div class="split" style="justify-content:space-between"><h2 style="margin:0">2 · Request fulfilment and delivery discrepancies</h2>
+    <span class="split">{{ export('fulfilment', 'fulfilment') }} {{ export('discrepancies', 'discrepancies') }}</span></div>
+  <div class="table-wrap" style="margin-top:10px"><table>
+    <tr><th>Market</th><th class="num">Requests</th><th class="num">Fulfilled</th><th class="num">Partly fulfilled</th><th class="num">Waiting</th><th class="num">Avg fulfilment</th><th class="num">Deliveries</th><th class="num">With discrepancy</th></tr>
+    {% for r in d.fulfilment.rows %}
+      <tr><td>{{ r.market_name }}</td><td class="num">{{ r.requests }}</td><td class="num">{{ r.fulfilled }}</td><td class="num">{{ r.partly_fulfilled }}</td>
+        <td class="num">{{ r.waiting }}</td><td class="num strong">{{ r.fulfilment_pct }}%</td><td class="num">{{ r.deliveries }}</td><td class="num">{{ r.discrepancies }}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No requests for these filters.</td></tr>{% endfor %}
+  </table></div>
+  <h3>Discrepancy details</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Receipt</th><th>Market</th><th>Lot / farm</th><th class="num">Allocated</th><th class="num">Received</th><th class="num">Difference</th><th>Outcome</th><th>Reason</th></tr>
+    {% for x in d.fulfilment.discrepancies %}
+      <tr><td>#{{ x.receipt_id }}</td><td>{{ x.market_name }}</td><td>{{ x.lot_code }} · {{ x.farm_name }}</td><td class="num">{{ x.allocated_quantity|q }}</td>
+        <td class="num">{{ x.received_quantity|q }} {{ x.unit_code }}</td><td class="num expired">{{ x.discrepancy_quantity|q }}</td>
+        <td>{{ (x.shortfall_outcome or '')|replace('_', ' ')|lower }}</td><td class="muted">{{ x.discrepancy_reason }}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No delivery discrepancies for these filters.</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <div class="split" style="justify-content:space-between"><h2 style="margin:0">3 · Produce loss and ageing</h2>
+    <span class="split">{{ export('loss', 'loss') }} {{ export('ageing', 'ageing') }}</span></div>
+  <h3>Chart 2 – available lots by days left until their sell-by date</h3>
+  {{ chart_ageing }}
+  <div class="table-wrap" style="margin-top:10px"><table>
+    <tr><th>Days until sell-by</th><th class="num">Lots</th><th>Lot codes</th></tr>
+    {% for b in d.loss.ageing %}<tr><td>{{ b.bucket }}</td><td class="num">{{ b.lots }}</td><td class="muted">{{ b.lot_codes or '' }}</td></tr>{% endfor %}
+  </table></div>
+  <h3>Loss by crop</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Crop</th><th class="num">Harvested</th><th class="num">Delivered</th><th class="num">Lost</th><th class="num">Loss rate</th><th>Unit</th></tr>
+    {% for r in d.loss.rows %}
+      <tr><td>{{ r.crop_name }}</td><td class="num">{{ r.harvested|q }}</td><td class="num">{{ r.delivered|q }}</td><td class="num">{{ r.lost|q }}</td>
+        <td class="num strong">{{ r.loss_pct }}%</td><td>{{ r.unit }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No harvest lots for these filters.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

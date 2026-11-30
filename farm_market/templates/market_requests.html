@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, select, badge, empty %}
+{% block title %}My requests{% endblock %}
+{% block content %}
+<h1>Requests of {{ me.market_name }}</h1>
+<h2>New request</h2>
+<form method="post" class="card">{{ csrf() }}
+  {% if form.from_assistant %}<p class="note">Draft prepared by the assistant. Nothing has been saved yet — check the values and press <b>Create request</b> to confirm.</p>{% endif %}
+  <div class="form-grid">
+    <div><label>Crop{{ select('crop_id', ref.crops, 'crop_id', 'crop_name', form.crop_id, blank='— choose —', required=True) }}</label></div>
+    <div><label>Quantity<input type="number" name="requested_quantity" step="0.001" min="0.001" required value="{{ form.requested_quantity or '' }}"></label></div>
+    <div><label>Unit{{ select('unit_code', ref.units, 'unit_code', 'unit_code', form.unit_code or 'kg', blank=None) }}</label></div>
+    <div><label>Needed by<input type="date" name="needed_by_date" min="{{ today }}" required value="{{ form.needed_by_date or '' }}"></label></div>
+    <div style="grid-column: span 2"><label>Notes<input name="notes" maxlength="255" value="{{ form.notes or '' }}"></label></div>
+    <div><button>Create request</button></div>
+  </div>
+</form>
+<h2>All requests</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Crop</th><th class="num">Requested</th><th class="num">Reserved</th><th class="num">Received</th><th class="num">Outstanding</th><th>Needed by</th><th>Status</th><th></th></tr>
+  {% for r in rows %}
+    <tr><td><a href="{{ url_for('request_detail', request_id=r.request_id) }}">#{{ r.request_id }}</a></td><td>{{ r.crop_name }}</td>
+      <td class="num">{{ r.requested_quantity|q }} {{ r.unit_code }}</td><td class="num">{{ r.reserved_quantity|q }}</td><td class="num">{{ r.received_quantity|q }}</td>
+      <td class="num strong">{{ r.outstanding_quantity|q }}</td><td>{{ r.needed_by_date }}</td><td>{{ badge(r.status) }}</td>
+      <td>{% if r.status in ['OPEN', 'PARTIALLY_ALLOCATED', 'PARTIALLY_FULFILLED'] %}<a class="smart-link" href="{{ url_for('smart_matching', request_id=r.request_id) }}">★ Best suppliers</a>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(rows, 'No requests yet.') }}
+{% endblock %}

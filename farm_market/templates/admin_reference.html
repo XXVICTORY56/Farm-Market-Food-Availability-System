@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, options %}
+{% macro toggle(table, key, active) -%}
+  <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="action" value="toggle"><input type="hidden" name="table" value="{{ table }}">
+    <input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="active" value="{{ '0' if active else '1' }}">
+    <button class="small {{ 'danger' if active else 'secondary' }}">{{ 'Deactivate' if active else 'Activate' }}</button></form>
+{%- endmacro %}
+{% block title %}Reference data{% endblock %}
+{% block content %}
+<h1>Reference data</h1>
+<p class="muted">Records are deactivated instead of deleted so that history is preserved.</p>
+<div class="grid">
+  <div class="card" id="crop"><h2 style="margin-top:0">Crops</h2>
+    <table><tr><th>Crop</th><th>Category</th><th>Unit</th><th></th></tr>
+      {% for c in t.crops %}<tr><td>{{ c.crop_name }}</td><td>{{ c.category|lower }}</td><td>{{ c.default_unit }}</td><td>{{ toggle('Crops', c.crop_id, c.is_active) }}</td></tr>{% endfor %}</table>
+    <form method="post" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="action" value="crop"><div class="form-grid">
+      <div><label>Name<input name="crop_name" required maxlength="60"></label></div>
+      <div><label>Category<select name="category">{{ options(categories) }}</select></label></div>
+      <div><label>Default unit<select name="default_unit">{% for u in t.units if u.is_active %}<option>{{ u.unit_code }}</option>{% endfor %}</select></label></div>
+      <div><button>Add crop</button></div></div></form>
+  </div>
+  <div class="card" id="unit"><h2 style="margin-top:0">Units</h2>
+    <table><tr><th>Code</th><th>Name</th><th>Type</th><th></th></tr>
+      {% for u in t.units %}<tr><td>{{ u.unit_code }}</td><td>{{ u.unit_name }}</td><td>{{ u.unit_type|lower }}</td><td>{{ toggle('Units', u.unit_code, u.is_active) }}</td></tr>{% endfor %}</table>
+    <form method="post" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="action" value="unit"><div class="form-grid">
+      <div><label>Code<input name="unit_code" required maxlength="10"></label></div>
+      <div><label>Name<input name="unit_name" required maxlength="40"></label></div>
+      <div><label>Type<select name="unit_type">{{ options(unit_types) }}</select></label></div>
+      <div><button>Add unit</button></div></div></form>
+  </div>
+  <div class="card" id="conversion"><h2 style="margin-top:0">Documented unit conversions</h2>
+    <table><tr><th>From</th><th>To</th><th class="num">Factor</th><th>Note</th></tr>
+      {% for c in t.conversions %}<tr><td>{{ c.from_unit }}</td><td>{{ c.to_unit }}</td><td class="num">{{ c.factor|q }}</td><td class="muted">{{ c.note or '' }}</td></tr>{% endfor %}</table>
+    <form method="post" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="action" value="conversion"><div class="form-grid">
+      <div><label>From<select name="from_unit">{% for u in t.units %}<option>{{ u.unit_code }}</option>{% endfor %}</select></label></div>
+      <div><label>To<select name="to_unit">{% for u in t.units %}<option>{{ u.unit_code }}</option>{% endfor %}</select></label></div>
+      <div><label>Factor (to = from × factor)<input type="number" name="factor" step="0.000001" min="0.000001" required></label></div>
+      <div><label>Source / note<input name="note" required maxlength="120"></label></div>
+      <div><button>Add conversion</button></div></div></form>
+  </div>
+  <div class="card" id="market"><h2 style="margin-top:0">Markets</h2>
+    <table><tr><th>Market</th><th>Emirate</th><th>Area</th><th></th></tr>
+      {% for m in t.markets %}<tr><td>{{ m.market_name }}</td><td>{{ m.emirate_name }}</td><td>{{ m.area }}</td><td>{{ toggle('Markets', m.market_id, m.is_active) }}</td></tr>{% endfor %}</table>
+    <form method="post" style="margin-top:10px">{{ csrf() }}<input type="hidden" name="action" value="market"><div class="form-grid">
+      <div><label>Name<input name="market_name" required maxlength="80"></label></div>
+      <div><label>Emirate<select name="emirate_code">{% for e in t.emirates %}<option value="{{ e.emirate_code }}">{{ e.emirate_name }}</option>{% endfor %}</select></label></div>
+      <div><label>Area<input name="area" required maxlength="60"></label></div>
+      <div><label>Latitude<input type="number" name="latitude" step="0.000001" required></label></div>
+      <div><label>Longitude<input type="number" name="longitude" step="0.000001" required></label></div>
+      <div><button>Add market</button></div></div></form>
+  </div>
+  <div class="card"><h2 style="margin-top:0">Farms</h2>
+    <table><tr><th>Farm</th><th>Emirate</th><th>Area</th><th></th></tr>
+      {% for f in t.farms %}<tr><td>{{ f.farm_name }}</td><td>{{ f.emirate_name }}</td><td>{{ f.area }}</td><td>{{ toggle('Farms', f.farm_id, f.is_active) }}</td></tr>{% endfor %}</table>
+  </div>
+</div>
+{% endblock %}

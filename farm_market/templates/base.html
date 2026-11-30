@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Farm &amp; Market{% endblock %} · Food Availability</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('home') }}"><span class="leaf">●</span> Farm&nbsp;&amp;&nbsp;Market <small>Food Availability</small></a>
+  <nav>
+    {% if me %}
+      {% if me.role == 'FARMER' %}
+        <a href="{{ url_for('farmer_farms') }}">Farms</a>
+        <a href="{{ url_for('farmer_cycles') }}">Crop cycles</a>
+        <a href="{{ url_for('farmer_lots') }}">Harvest &amp; stock</a>
+        <a href="{{ url_for('farmer_requests') }}">Market requests</a>
+        <a href="{{ url_for('smart_match_home') }}" class="smart">★ Smart match</a>
+      {% elif me.role == 'MARKET_BUYER' %}
+        <a href="{{ url_for('market_search') }}">Search produce</a>
+        <a href="{{ url_for('smart_match_home') }}" class="smart">★ Smart match</a>
+        <a href="{{ url_for('market_requests') }}">My requests</a>
+        <a href="{{ url_for('market_deliveries') }}">Deliveries</a>
+      {% else %}
+        <a href="{{ url_for('admin_users') }}">Users</a>
+        <a href="{{ url_for('admin_reference') }}">Reference data</a>
+        <a href="{{ url_for('admin_records') }}">Operational records</a>
+        <a href="{{ url_for('admin_analytics') }}">Analytics</a>
+        <a href="{{ url_for('market_search') }}">Produce</a>
+      {% endif %}
+      <a href="{{ url_for('records') }}">Search &amp; status</a>
+      <a href="{{ url_for('assistant') }}" class="ai">Ask the assistant</a>
+    {% endif %}
+  </nav>
+  <form method="post" action="{{ url_for('switch_user') }}" class="who">
+    <label for="user_id">Demo user</label>
+    <select name="user_id" id="user_id" onchange="this.form.submit()">
+      <option value="">— choose —</option>
+      {% for u in demo_users %}
+        <option value="{{ u.user_id }}" {% if me and me.user_id == u.user_id %}selected{% endif %}>
+          {{ u.full_name }} · {{ u.role|replace('_', ' ')|title }}{% if u.market_name %} · {{ u.market_name }}{% endif %}
+        </option>
+      {% endfor %}
+    </select>
+    <noscript><button>Switch</button></noscript>
+  </form>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer>Educational prototype · COSC444 Database Systems · all data is fictional</footer>
+<script>
+  // highlight the menu item of the current page
+  document.querySelectorAll("header.top nav a").forEach(function (a) {
+    var p = new URL(a.href).pathname;
+    if (p !== "/" && location.pathname.indexOf(p) === 0) a.classList.add("active");
+  });
+</script>
+</body>
+</html>

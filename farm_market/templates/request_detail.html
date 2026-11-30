@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, badge %}
+{% block title %}Request #{{ r.request_id }}{% endblock %}
+{% block content %}
+<h1>Request #{{ r.request_id }} <span class="muted">· {{ r.market_name }} · {{ r.crop_name }}</span> {{ badge(r.status) }}</h1>
+<div class="kpis">
+  <div class="kpi"><b>{{ r.requested_quantity|q }} {{ r.unit_code }}</b><span>requested, needed by {{ r.needed_by_date }}</span></div>
+  <div class="kpi"><b>{{ r.reserved_quantity|q }}</b><span>reserved (not yet delivered)</span></div>
+  <div class="kpi"><b>{{ r.received_quantity|q }}</b><span>received by the market</span></div>
+  <div class="kpi"><b>{{ r.outstanding_quantity|q }}</b><span>still needed</span></div>
+</div>
+{% if r.notes %}<p class="muted">Notes: {{ r.notes }}</p>{% endif %}
+
+{% if me.role == 'FARMER' and r.status in ['OPEN', 'PARTIALLY_ALLOCATED', 'ALLOCATED', 'PARTIALLY_FULFILLED'] %}
+<div class="card">
+  <h2 style="margin-top:0">Allocate from my lots</h2>
+  {% if my_lots %}
+  <form method="post" action="{{ url_for('allocate', request_id=r.request_id) }}">{{ csrf() }}
+    <div class="form-grid">
+      <div style="grid-column: span 2"><label>Harvest lot<select name="lot_id" required>
+        {% for l in my_lots %}<option value="{{ l.lot_id }}">{{ l.lot_code }} · {{ l.farm_name }} · {{ l.available|q }} {{ l.unit_code }} available · sell-by {{ l.sell_by_date or '—' }}</option>{% endfor %}
+      </select></label></div>
+      <div><label>Quantity (in the lot's unit)<input type="number" name="quantity" step="0.001" min="0.001" required></label></div>
+      <div><button>Reserve</button></div>
+    </div>
+  </form>
+  {% else %}<p class="muted">You have no unexpired, available lots of {{ r.crop_name }}.</p>{% endif %}
+  <p><a class="smart-link" href="{{ url_for('smart_matching', request_id=r.request_id) }}">★ Smart match (info): how your lots rank for this request</a></p>
+</div>
+{% endif %}
+
+{% if owner and r.status in ['OPEN', 'PARTIALLY_ALLOCATED', 'PARTIALLY_FULFILLED'] %}
+<a class="hero hero-link" href="{{ url_for('smart_matching', request_id=r.request_id) }}">
+  <div class="hero-icon">★</div>
+  <div><h2 style="margin:0">Smart match – best suppliers for this request</h2>
+    <p style="margin:4px 0 0">Ranked lots from all farms: quantity, distance to {{ r.market_name }}, freshness and grade.</p></div>
+  <span class="btn smart">See best suppliers →</span>
+</a>
+{% endif %}
+{% if owner and r.status in ['OPEN', 'PARTIALLY_ALLOCATED', 'ALLOCATED', 'PARTIALLY_FULFILLED'] %}
+<div class="grid">
+  <form method="post" action="{{ url_for('market_requests') }}" class="card">{{ csrf() }}
+    <h3>Update request</h3><input type="hidden" name="action" value="update"><input type="hidden" name="request_id" value="{{ r.request_id }}">
+    <div class="form-grid">
+      <div><label>Quantity ({{ r.unit_code }})<input type="number" name="requested_quantity" step="0.001" min="0.001" value="{{ r.requested_quantity|q }}" required></label></div>
+      <div><label>Needed by<input type="date" name="needed_by_date" value="{{ r.needed_by_date }}" required></label></div>
+      <div style="grid-column: 1 / -1"><label>Notes<input name="notes" maxlength="255" value="{{ r.notes or '' }}"></label></div>
+      <div><button>Save changes</button></div>
+    </div>
+  </form>
+  <form method="post" action="{{ url_for('market_requests') }}" class="card">{{ csrf() }}
+    <h3>Close / cancel request</h3><input type="hidden" name="action" value="close"><input type="hidden" name="request_id" value="{{ r.request_id }}">
+    <p class="muted">Outstanding reservations are released. If something was already delivered the request is closed, otherwise cancelled.</p>
+    <label>Reason<input name="reason" required maxlength="255"></label><p><button class="danger">Close request</button></p>
+  </form>
+</div>
+{% endif %}
+
+<h2>Allocations and deliveries</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Lot</th><th>Farm</th><th class="num">Allocated</th><th class="num">= request unit</th><th>Status</th><th class="num">Received</th><th class="num">Difference</th><th>Reason</th><th></th></tr>
+  {% for a in r.allocations %}
+    <tr><td>{{ a.allocation_id }}</td><td><a href="{{ url_for('lot_detail', lot_id=a.lot_id) }}">{{ a.lot_code }}</a></td><td>{{ a.farm_name }}</td>
+      <td class="num">{{ a.quantity|q }} {{ a.unit_code }}</td><td class="num">{{ a.quantity_in_request_unit|q }} {{ r.unit_code }}</td><td>{{ badge(a.status) }}</td>
+      <td class="num">{% if a.receipt_id %}{{ a.received_quantity|q }}{% endif %}</td>
+      <td class="num {% if a.discrepancy_quantity and a.discrepancy_quantity != 0 %}expired{% endif %}">{% if a.receipt_id %}{{ a.discrepancy_quantity|q }}{% endif %}</td>
+      <td class="muted">{{ a.discrepancy_reason or a.released_reason or '' }}{% if a.shortfall_outcome %} ({{ a.shortfall_outcome|replace('_', ' ')|lower }}){% endif %}</td>
+      <td>{% if a.status == 'RESERVED' and ((me.role == 'FARMER' and a.farm_id in me.farm_ids) or owner) %}
+        <form method="post" action="{{ url_for('release', allocation_id=a.allocation_id) }}" class="inline">{{ csrf() }}
+          <input name="reason" placeholder="reason" required maxlength="255" style="width:130px"><button class="small danger">Release</button></form>{% endif %}
+        {% if a.status == 'RESERVED' and owner %}<a href="{{ url_for('market_deliveries') }}">Confirm delivery</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">No allocations yet.</td></tr>{% endfor %}
+</table></div>
+
+<h2>Status history</h2>
+<div class="table-wrap"><table>
+  <tr><th>When</th><th>From</th><th>To</th><th>By</th><th>Reason</th></tr>
+  {% for h in r.history %}
+    <tr><td>{{ h.changed_at }}</td><td>{% if h.old_status %}{{ badge(h.old_status) }}{% endif %}</td><td>{{ badge(h.new_status) }}</td><td>{{ h.full_name }}</td><td>{{ h.reason or '' }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

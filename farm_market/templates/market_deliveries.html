@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, empty %}
+{% block title %}Deliveries{% endblock %}
+{% block content %}
+<h1>Deliveries</h1>
+<h2>Confirm received quantities</h2>
+<p class="muted">Enter what actually arrived. If it is less than allocated, say what happened to the missing quantity:
+  <b>returned to farm</b> (it goes back into the farm's available stock) or <b>lost in transit</b> (it is written off).</p>
+{% for a in pending %}
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="allocation_id" value="{{ a.allocation_id }}">
+  <h3 style="margin-top:0">Allocation #{{ a.allocation_id }} · request <a href="{{ url_for('request_detail', request_id=a.request_id) }}">#{{ a.request_id }}</a> ·
+    {{ a.crop_name }} · {{ a.lot_code }} ({{ a.farm_name }}) · allocated <b>{{ a.quantity|q }} {{ a.unit_code }}</b></h3>
+  <div class="form-grid">
+    <div><label>Received ({{ a.unit_code }})<input type="number" name="received_quantity" step="0.001" min="0" max="{{ a.quantity|q }}" value="{{ a.quantity|q }}" required></label></div>
+    <div><label>If short: what happened?<select name="outcome"><option value="">— no shortfall —</option>
+      <option value="RETURNED_TO_FARM">returned to farm</option><option value="LOST_IN_TRANSIT">lost in transit</option></select></label></div>
+    <div style="grid-column: span 2"><label>Discrepancy reason<input name="reason" maxlength="255" placeholder="required when the quantity differs"></label></div>
+    <div><button>Confirm delivery</button></div>
+  </div>
+</form>
+{% endfor %}
+{{ empty(pending, 'No deliveries are waiting for confirmation.') }}
+
+<h2>Recorded receipts</h2>
+<div class="table-wrap"><table>
+  <tr><th>Receipt</th><th>Request</th><th>Crop</th><th>Lot / farm</th><th class="num">Allocated</th><th class="num">Received</th><th class="num">Difference</th><th>Outcome / reason</th><th>When</th></tr>
+  {% for d in done %}
+    <tr><td>#{{ d.receipt_id }}</td><td><a href="{{ url_for('request_detail', request_id=d.request_id) }}">#{{ d.request_id }}</a></td><td>{{ d.crop_name }}</td>
+      <td>{{ d.lot_code }} · {{ d.farm_name }}</td><td class="num">{{ d.allocated_quantity|q }}</td><td class="num">{{ d.received_quantity|q }} {{ d.unit_code }}</td>
+      <td class="num {% if d.discrepancy_quantity != 0 %}expired{% endif %}">{{ d.discrepancy_quantity|q }}</td>
+      <td class="muted">{% if d.shortfall_outcome %}{{ d.shortfall_outcome|replace('_', ' ')|lower }}: {{ d.discrepancy_reason }}{% endif %}</td><td>{{ d.received_at }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

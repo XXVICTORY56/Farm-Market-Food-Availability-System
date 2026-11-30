@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, badge %}
+{% block title %}Lot {{ lot.lot_code }}{% endblock %}
+{% block content %}
+<h1>Lot {{ lot.lot_code }} <span class="muted">· {{ lot.crop_name }} · {{ lot.farm_name }} ({{ lot.emirate_name }})</span></h1>
+<div class="kpis">
+  <div class="kpi"><b>{{ lot.harvested_quantity|q }} {{ lot.unit_code }}</b><span>harvested {{ lot.harvest_date }}</span></div>
+  <div class="kpi"><b>{{ lot.on_hand|q }}</b><span>on hand</span></div>
+  <div class="kpi"><b>{{ lot.reserved|q }}</b><span>reserved for requests</span></div>
+  <div class="kpi"><b>{{ lot.available|q }}</b><span>available</span></div>
+  <div class="kpi"><b>{{ lot.lost|q }}</b><span>lost</span></div>
+  <div class="kpi"><b>{{ lot.sell_by_date or '—' }}</b><span>sell-by · grade {{ lot.quality_grade }}</span></div>
+</div>
+
+<h2>Images</h2>
+<div class="thumbs">
+  {% for im in imgs %}
+    <figure><img src="{{ url_for('image', image_id=im.image_id) }}" alt="{{ lot.crop_name }} lot {{ lot.lot_code }}">
+      <figcaption>{{ im.file_name }} · {{ im.uploaded_by_name }} · {{ im.uploaded_at }}
+        {% if can_edit %}<form method="post" action="{{ url_for('remove_image', image_id=im.image_id) }}" class="inline">{{ csrf() }}<button class="small danger">Remove</button></form>{% endif %}
+      </figcaption></figure>
+  {% else %}<p class="muted">No images for this lot.</p>{% endfor %}
+</div>
+{% if can_edit %}
+<form method="post" action="{{ url_for('upload_image', lot_id=lot.lot_id) }}" enctype="multipart/form-data" class="card" style="margin-top:12px">{{ csrf() }}
+  <div class="split"><label>Upload JPG/PNG (max 5 MB)<input type="file" name="image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required></label><button>Upload</button></div>
+</form>
+
+<h2>Record a loss</h2>
+<form method="post" action="{{ url_for('record_loss', lot_id=lot.lot_id) }}" class="card">{{ csrf() }}
+  <div class="form-grid">
+    <div><label>Quantity lost ({{ lot.unit_code }})<input type="number" name="quantity" step="0.001" min="0.001" required></label></div>
+    <div style="grid-column: span 2"><label>Reason<input name="reason" required maxlength="255" placeholder="e.g. spoiled in storage"></label></div>
+    <div><button class="danger">Record loss</button></div>
+  </div>
+</form>
+{% endif %}
+{% if me.role == 'ADMIN' %}
+<h2>Approved correction (documented procedure)</h2>
+<form method="post" action="{{ url_for('record_correction', lot_id=lot.lot_id) }}" class="card">{{ csrf() }}
+  <p class="muted">Use only after a verified recount requested by the farmer. Positive adds stock, negative removes it.</p>
+  <div class="form-grid">
+    <div><label>Change ({{ lot.unit_code }})<input type="number" name="delta" step="0.001" required></label></div>
+    <div style="grid-column: span 2"><label>Reason / reference<input name="reason" required maxlength="255"></label></div>
+    <div><button>Record correction</button></div>
+  </div>
+</form>
+{% endif %}
+
+<h2>Stock movements (ledger)</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Date</th><th>Type</th><th class="num">On hand Δ</th><th class="num">Reserved Δ</th><th>Allocation</th><th>Recorded by</th><th>Approved by</th><th>Reason</th></tr>
+  {% for m in lot.movements %}
+    <tr><td>{{ m.movement_id }}</td><td>{{ m.movement_date }}</td><td>{{ badge(m.movement_type) }}</td><td class="num">{{ m.on_hand_delta|q }}</td>
+      <td class="num">{{ m.reserved_delta|q }}</td><td>{% if m.allocation_id %}#{{ m.allocation_id }}{% endif %}</td><td>{{ m.recorded_by_name }}</td>
+      <td>{{ m.approved_by_name or '' }}</td><td>{{ m.reason or '' }}</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Allocations from this lot</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Request</th><th>Market</th><th class="num">Quantity</th><th>Status</th><th>When</th></tr>
+  {% for a in lot.allocations %}
+    <tr><td>{{ a.allocation_id }}</td><td><a href="{{ url_for('request_detail', request_id=a.request_id) }}">#{{ a.request_id }}</a></td><td>{{ a.market_name }}</td>
+      <td class="num">{{ a.quantity|q }} {{ a.unit_code }}</td><td>{{ badge(a.status) }}</td><td>{{ a.allocated_at }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">None.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

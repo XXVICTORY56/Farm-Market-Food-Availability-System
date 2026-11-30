@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import select, badge, options, empty %}
+{% block title %}Market requests{% endblock %}
+{% block content %}
+<h1>Market requests</h1>
+<form method="get" class="card"><div class="form-grid">
+  <div><label>Crop{{ select('crop_id', ref.crops, 'crop_id', 'crop_name', args.crop_id) }}</label></div>
+  <div><label>Market emirate{{ select('emirate', ref.emirates, 'emirate_code', 'emirate_name', args.emirate) }}</label></div>
+  <div><label>Status<select name="status">{{ options(statuses, args.status, blank='— open requests —') }}</select></label></div>
+  <div><button>Filter</button></div>
+</div></form>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Market</th><th>Crop</th><th class="num">Requested</th><th class="num">Reserved</th><th class="num">Received</th><th class="num">Outstanding</th><th>Needed by</th><th>Status</th><th></th></tr>
+  {% for r in rows %}
+    <tr><td>{{ r.request_id }}</td><td>{{ r.market_name }} <span class="muted">({{ r.emirate_code }})</span></td><td>{{ r.crop_name }}</td>
+      <td class="num">{{ r.requested_quantity|q }} {{ r.unit_code }}</td><td class="num">{{ r.reserved_quantity|q }}</td><td class="num">{{ r.received_quantity|q }}</td>
+      <td class="num strong">{{ r.outstanding_quantity|q }}</td><td>{{ r.needed_by_date }}</td><td>{{ badge(r.status) }}</td>
+      <td><a href="{{ url_for('request_detail', request_id=r.request_id) }}">Open</a>
+        {% if r.status in ['OPEN', 'PARTIALLY_ALLOCATED', 'PARTIALLY_FULFILLED'] %} · <a class="smart-link" href="{{ url_for('smart_matching', request_id=r.request_id) }}">★ Smart match</a>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(rows, 'No requests match these filters.') }}
+{% endblock %}

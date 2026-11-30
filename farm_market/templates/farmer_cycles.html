@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, select, badge, options, empty %}
+{% block title %}Crop cycles{% endblock %}
+{% block content %}
+<h1>Crop cycles</h1>
+<p class="muted">A crop cycle is one growing period from planting to harvest. Its expected harvest is a forecast only.</p>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Farm</th><th>Crop</th><th>Planted</th><th>Expected harvest</th><th class="num">Expected qty</th><th>Status</th><th>Notes</th><th>Change status</th></tr>
+  {% for c in cycles %}
+    <tr><td>{{ c.cycle_id }}</td><td>{{ c.farm_name }}</td><td>{{ c.crop_name }}</td><td>{{ c.planting_date }}</td><td>{{ c.expected_harvest_date }}</td>
+      <td class="num">{{ c.expected_quantity|q }} {{ c.expected_unit }}</td><td>{{ badge(c.status) }}</td><td class="muted">{{ c.notes or '' }}</td>
+      <td><form method="post" class="inline">{{ csrf() }}<input type="hidden" name="action" value="status"><input type="hidden" name="cycle_id" value="{{ c.cycle_id }}">
+        <select name="status">{{ options(statuses, c.status) }}</select><button class="small secondary">Save</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(cycles, 'No crop cycles yet.') }}
+
+<h2>Add a crop cycle</h2>
+<form method="post" class="card">{{ csrf() }}
+  <div class="form-grid">
+    <div><label>Farm{{ select('farm_id', farms, 'farm_id', 'farm_name', form.farm_id, blank='— choose —', required=True) }}</label></div>
+    <div><label>Crop{{ select('crop_id', ref.crops, 'crop_id', 'crop_name', form.crop_id, blank='— choose —', required=True) }}</label></div>
+    <div><label>Planting date<input type="date" name="planting_date" required value="{{ form.planting_date or today }}"></label></div>
+    <div><label>Expected harvest date<input type="date" name="expected_harvest_date" required value="{{ form.expected_harvest_date or '' }}"></label></div>
+    <div><label>Expected quantity<input type="number" name="expected_quantity" step="0.001" min="0" required value="{{ form.expected_quantity or '' }}"></label></div>
+    <div><label>Unit{{ select('expected_unit', ref.units, 'unit_code', 'unit_code', form.expected_unit or 'kg', blank=None) }}</label></div>
+    <div><label>Status<select name="status">{{ options(['PLANNED', 'GROWING', 'HARVESTING'], form.status or 'PLANNED') }}</select></label></div>
+    <div><label>Notes<input name="notes" maxlength="255" value="{{ form.notes or '' }}"></label></div>
+    <div><button>Add crop cycle</button></div>
+  </div>
+</form>
+{% endblock %}

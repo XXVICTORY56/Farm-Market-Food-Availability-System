@@ -1,0 +1,30 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ get_csrf_token() }}">{% endmacro %}
+
+{% macro badge(status) -%}
+  <span class="badge b-{{ status|lower }}">{{ status|replace('_', ' ')|lower }}</span>
+{%- endmacro %}
+
+{% macro select(name, items, value_key, label_key, selected=None, blank='— any —', required=False) -%}
+  <select name="{{ name }}" {% if required %}required{% endif %}>
+    {% if blank %}<option value="">{{ blank }}</option>{% endif %}
+    {% for it in items %}
+      <option value="{{ it[value_key] }}" {% if selected is not none and (it[value_key]|string) == (selected|string) %}selected{% endif %}>{{ it[label_key] }}</option>
+    {% endfor %}
+  </select>
+{%- endmacro %}
+
+{% macro options(values, selected=None, blank=None) -%}
+  {% if blank %}<option value="">{{ blank }}</option>{% endif %}
+  {% for v in values %}<option value="{{ v }}" {% if selected == v %}selected{% endif %}>{{ v|replace('_', ' ')|lower }}</option>{% endfor %}
+{%- endmacro %}
+
+{% macro stock_cells(r) -%}
+  <td class="num">{{ r.on_hand|q }}</td>
+  <td class="num">{{ r.reserved|q }}</td>
+  <td class="num strong">{{ r.available|q }}</td>
+  <td>{{ r.unit_code }}</td>
+{%- endmacro %}
+
+{% macro empty(rows, text='Nothing to show yet.') -%}
+  {% if not rows %}<p class="muted">{{ text }}</p>{% endif %}
+{%- endmacro %}

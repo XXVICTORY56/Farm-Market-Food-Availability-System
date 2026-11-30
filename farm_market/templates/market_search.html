@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros.html" import select, empty %}
+{% block title %}Search produce{% endblock %}
+{% block content %}
+<h1>Search local produce</h1>
+<form method="get" class="card"><div class="form-grid">
+  <div><label>Crop{{ select('crop_id', ref.crops, 'crop_id', 'crop_name', args.crop_id) }}</label></div>
+  <div><label>Emirate{{ select('emirate', ref.emirates, 'emirate_code', 'emirate_name', args.emirate) }}</label></div>
+  <div><label>Farm{{ select('farm_id', ref.farms, 'farm_id', 'farm_name', args.farm_id) }}</label></div>
+  <div><label>Show quantities in{{ select('unit', ref.units, 'unit_code', 'unit_code', args.unit, blank='— lot unit —') }}</label></div>
+  <div><label>Minimum quantity<input type="number" step="0.001" min="0" name="min_qty" value="{{ args.min_qty or '' }}"></label></div>
+  <div><label>Available by (harvested on/before)<input type="date" name="available_by" value="{{ args.available_by or '' }}"></label></div>
+  <div><button>Search</button> <a href="{{ url_for('market_search') }}">Reset</a></div>
+</div></form>
+{% if args.unit %}<p class="muted">Lots that cannot be converted to {{ args.unit }} with a documented conversion are not shown.</p>{% endif %}
+<div class="table-wrap"><table>
+  <tr><th></th><th>Lot</th><th>Crop</th><th>Farm</th><th>Emirate</th><th class="num">Available</th><th>Harvested</th><th>Sell-by</th><th>Grade</th></tr>
+  {% for r in rows %}
+    <tr><td>{% if thumbs.get(r.lot_id) %}<a href="{{ url_for('lot_detail', lot_id=r.lot_id) }}"><img class="thumb" src="{{ url_for('image', image_id=thumbs[r.lot_id]) }}" alt="{{ r.crop_name }}"></a>{% endif %}</td>
+      <td><a href="{{ url_for('lot_detail', lot_id=r.lot_id) }}"><b>{{ r.lot_code }}</b></a></td><td>{{ r.crop_name }}</td><td>{{ r.farm_name }}</td><td>{{ r.emirate_name }}</td>
+      <td class="num strong">{% if r.available_in_unit is defined %}{{ r.available_in_unit|q }} {{ r.display_unit }}{% else %}{{ r.available|q }} {{ r.unit_code }}{% endif %}</td>
+      <td>{{ r.harvest_date }}</td><td>{{ r.sell_by_date or '—' }}</td><td>{{ r.quality_grade }}</td></tr>
+  {% endfor %}
+</table></div>
+{{ empty(rows, 'No available produce matches your search. Try removing a filter.') }}
+{% if me.role == 'MARKET_BUYER' %}<p><a class="btn" href="{{ url_for('market_requests') }}">Create a request</a></p>{% endif %}
+{% endblock %}

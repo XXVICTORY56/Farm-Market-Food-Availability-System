@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, badge %}
+{% block title %}Smart match · request #{{ p.request.request_id }}{% endblock %}
+{% block content %}
+{% set r = p.request %}
+<div class="hero">
+  <div class="hero-icon">★</div>
+  <div>
+    <h1>Smart match <span class="muted">· request #{{ r.request_id }}</span></h1>
+    <p>{{ r.market_name }} needs <b>{{ r.outstanding_quantity|q }} {{ r.unit_code }}</b> more {{ r.crop_name }} by <b>{{ r.needed_by_date }}</b> {{ badge(r.status) }}</p>
+    {% if farmer %}
+      <p class="hero-note"><b>For your information:</b> smart match is mainly for <b>market buyers</b> to find the best supplier.
+        Below is how <b>your</b> lots rank for this request. Reserving the plan is optional – you can also use the normal Reserve form.</p>
+    {% else %}
+      <p class="hero-note">The <b>best local suppliers from all farms</b> for this request, ranked for you. The farm then reserves the
+        stock (only farmers can reserve their own produce).</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="weights">
+  {% for k, w in weights.items() %}<span class="weight"><b>{{ (w * 100)|int }}%</b> {{ k }}</span>{% endfor %}
+  <span class="muted small">coverage of the quantity · distance farm→market (up to 300 km) · freshness (over 21 days) · quality grade A/B/C.
+    Only usable lots count: same crop, available, harvested in time, not past sell-by, unit convertible.</span>
+</div>
+
+{% if p.ranked %}
+<h2>{% if farmer %}Your best lots{% else %}Top suppliers{% endif %}</h2>
+<div class="top-cards">
+  {% for x in p.ranked[:3] %}
+    <div class="top-card{% if loop.first %} first{% endif %}">
+      {% if loop.first %}<span class="pill-best">Best match</span>{% else %}<span class="rank">#{{ loop.index }}</span>{% endif %}
+      {% if thumbs.get(x.lot_id) %}<img src="{{ url_for('image', image_id=thumbs[x.lot_id]) }}" alt="{{ x.lot_code }}">{% else %}<div class="nophoto">no photo yet</div>{% endif %}
+      <div class="top-title"><a href="{{ url_for('lot_detail', lot_id=x.lot_id) }}">{{ x.lot_code }}</a></div>
+      <div>{{ x.farm_name }} <span class="muted">({{ x.farm_emirate }})</span></div>
+      <div class="facts">
+        <span><b>{{ x.available|q }}</b> {{ x.lot_unit }} available</span>
+        <span><b>{{ x.distance_km }}</b> km away</span>
+        <span><b>{{ x.days_since_harvest }}</b> day(s) old</span>
+        <span>grade <b>{{ x.quality_grade }}</b></span>
+      </div>
+      <div class="big-score">{{ '%.2f'|format(x.total_score) }} <small>score</small></div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Recommended plan</h2>
+{% if p.plan %}
+<form method="post">{{ csrf() }}
+<div class="table-wrap"><table>
+  <tr>{% if farmer %}<th>Use</th>{% endif %}<th>Lot</th><th>Farm</th><th class="num">Quantity (lot unit)</th><th class="num">= request unit</th><th class="num">Score</th><th>Why</th></tr>
+  {% for it in p.plan %}
+    <tr>{% if farmer %}<td><input type="checkbox" name="use" value="{{ it.lot_id }}" checked><input type="hidden" name="lot_id" value="{{ it.lot_id }}"></td>{% endif %}
+      <td><a href="{{ url_for('lot_detail', lot_id=it.lot_id) }}">{{ it.lot_code }}</a></td><td>{{ it.farm_name }}</td>
+      <td class="num">{% if farmer %}<input type="number" name="quantity" step="0.001" min="0" value="{{ it.quantity|q }}" style="width:110px"> {% else %}{{ it.quantity|q }} {% endif %}{{ it.lot_unit }}</td>
+      <td class="num">{{ it.quantity_in_request_unit|q }} {{ p.unit }}</td>
+      <td class="num strong">{{ '%.3f'|format(it.score) }}</td><td class="muted">{{ it.explanation }}</td></tr>
+  {% endfor %}
+</table></div>
+<p>Plan covers <b>{{ p.covered|q }} {{ p.unit }}</b>{% if p.shortfall > 0 %}; still short <b class="expired">{{ p.shortfall|q }} {{ p.unit }}</b>{% endif %}.</p>
+{% if farmer %}<div class="optional-box"><button class="smart-btn">Reserve this plan in one click (optional)</button>
+  <span class="muted">All allocations are made in one transaction: if any lot no longer has enough stock, nothing is reserved.</span></div>{% endif %}
+</form>
+{% else %}
+<p class="muted">No eligible lots{% if farmer %} on your farms{% endif %}. {% if r.outstanding_quantity <= 0 %}This request needs nothing more.{% endif %}</p>
+{% endif %}
+
+<details class="card" {% if not p.plan %}open{% endif %}>
+  <summary>All ranked lots and score details</summary>
+  <div class="table-wrap" style="margin-top:10px"><table>
+    <tr><th>Lot</th><th>Farm</th><th class="num">Available</th><th class="num">km</th><th class="num">Days old</th><th>Grade</th><th>Coverage</th><th>Distance</th><th>Freshness</th><th>Quality</th><th class="num">Total</th></tr>
+    {% for x in p.ranked %}
+      <tr><td>{{ x.lot_code }}</td><td>{{ x.farm_name }} ({{ x.farm_emirate }})</td><td class="num">{{ x.available|q }} {{ x.lot_unit }}</td>
+        <td class="num">{{ x.distance_km }}</td><td class="num">{{ x.days_since_harvest }}</td><td>{{ x.quality_grade }}</td>
+        {% for k in ['coverage_score', 'distance_score', 'freshness_score', 'quality_score'] %}
+          <td><span class="score-bar"><i style="width: {{ (x[k] * 100)|round|int }}%"></i></span></td>
+        {% endfor %}
+        <td class="num strong">{{ '%.3f'|format(x.total_score) }}</td></tr>
+    {% else %}<tr><td colspan="11" class="muted">No eligible lots.</td></tr>{% endfor %}
+  </table></div>
+</details>
+<p><a href="{{ url_for('request_detail', request_id=r.request_id) }}">← Back to the request</a> · <a href="{{ url_for('smart_match_home') }}">All smart matches</a></p>
+{% endblock %}

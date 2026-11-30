@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros.html" import select, badge, options, stock_cells, empty %}
+{% block title %}Search &amp; status{% endblock %}
+{% block content %}
+<h1>Search and status views</h1>
+<div class="split" style="margin-bottom:12px">
+  <a class="btn {{ '' if view == 'lots' else 'secondary' }}" href="{{ url_for('records', view='lots') }}">Harvest lots &amp; availability</a>
+  <a class="btn {{ '' if view == 'requests' else 'secondary' }}" href="{{ url_for('records', view='requests') }}">Market requests</a>
+</div>
+<form method="get" class="card"><input type="hidden" name="view" value="{{ view }}"><div class="form-grid">
+  {% if view == 'lots' %}
+    <div><label>Farm{{ select('farm_id', ref.farms, 'farm_id', 'farm_name', args.farm_id) }}</label></div>
+    <div><label>Availability<select name="availability">{{ options(['available', 'reserved', 'sold_out', 'expired'], args.availability, blank='— all —') }}</select></label></div>
+    <div><label>Harvested from<input type="date" name="from" value="{{ args.from or '' }}"></label></div>
+    <div><label>Harvested to<input type="date" name="to" value="{{ args.to or '' }}"></label></div>
+  {% else %}
+    <div><label>Market{{ select('market_id', ref.markets, 'market_id', 'market_name', args.market_id) }}</label></div>
+    <div><label>Status<select name="status">{{ options(statuses, args.status, blank='— all —') }}</select></label></div>
+    <div><label>Needed from<input type="date" name="from" value="{{ args.from or '' }}"></label></div>
+    <div><label>Needed to<input type="date" name="to" value="{{ args.to or '' }}"></label></div>
+  {% endif %}
+  <div><label>Crop{{ select('crop_id', ref.crops, 'crop_id', 'crop_name', args.crop_id) }}</label></div>
+  <div><label>Emirate{{ select('emirate', ref.emirates, 'emirate_code', 'emirate_name', args.emirate) }}</label></div>
+  <div><button>Apply filters</button></div>
+</div></form>
+
+{% if view == 'lots' %}
+<div class="table-wrap"><table>
+  <tr><th>Lot</th><th>Crop</th><th>Farm</th><th>Emirate</th><th>Harvested</th><th>Sell-by</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Available</th><th>Unit</th><th class="num">Lost</th><th class="num">Delivered</th></tr>
+  {% for r in rows %}
+    <tr><td><a href="{{ url_for('lot_detail', lot_id=r.lot_id) }}">{{ r.lot_code }}</a></td><td>{{ r.crop_name }}</td><td>{{ r.farm_name }}</td><td>{{ r.emirate_name }}</td>
+      <td>{{ r.harvest_date }}</td><td class="{% if r.sell_by_date and r.sell_by_date < today_date %}expired{% endif %}">{{ r.sell_by_date or '—' }}</td>
+      {{ stock_cells(r) }}<td class="num">{{ r.lost|q }}</td><td class="num">{{ r.delivered|q }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Market</th><th>Crop</th><th class="num">Requested</th><th class="num">Reserved</th><th class="num">Received</th><th class="num">Outstanding</th><th>Needed by</th><th>Status</th></tr>
+  {% for r in rows %}
+    <tr><td><a href="{{ url_for('request_detail', request_id=r.request_id) }}">#{{ r.request_id }}</a></td><td>{{ r.market_name }}</td><td>{{ r.crop_name }}</td>
+      <td class="num">{{ r.requested_quantity|q }} {{ r.unit_code }}</td><td class="num">{{ r.reserved_quantity|q }}</td><td class="num">{{ r.received_quantity|q }}</td>
+      <td class="num strong">{{ r.outstanding_quantity|q }}</td><td>{{ r.needed_by_date }}</td><td>{{ badge(r.status) }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{{ empty(rows, 'No records match these filters.') }}
+{% endblock %}
